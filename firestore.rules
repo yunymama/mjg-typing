@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ▼ 선생님(관리자) 이메일 — index.html의 ADMIN_EMAILS와 똑같이 적어 주세요
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email in ['teacher@example.com'];
+    }
+    function signedIn() { return request.auth != null; }
+    function myGroup() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.group;
+    }
+
+    // 그룹: 코드 확인(get)은 누구나, 목록 보기·만들기·수정·삭제는 선생님만
+    match /groups/{code} {
+      allow get: if true;
+      allow list, write: if isAdmin();
+
+      // 그룹 랭킹: 로그인한 사람은 보기, 자기 그룹의 자기 기록만 쓰기
+      match /modes/{mode}/ranks/{uid} {
+        allow read: if signedIn();
+        allow write: if isAdmin()
+          || (signedIn() && request.auth.uid == uid && myGroup() == code);
+      }
+    }
+
+    // 학생 정보: 본인과 선생님만 보기
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/groups/$(request.resource.data.group))
+        && get(/databases/$(database)/documents/groups/$(request.resource.data.group)).data.open == true;
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.group == resource.data.group;
+      allow delete: if isAdmin();
+    }
+
+    // 캐릭터 이미지: 누구나 보기, 선생님만 올리기
+    match /chars/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
