@@ -65,6 +65,12 @@ footer.page{margin-top:30px;font-size:12px;color:var(--dim);text-align:center}
 .orb{position:relative;width:180px;height:180px;border-radius:50%;display:grid;place-items:center;font:900 84px "Noto Sans KR";color:#1d2430;box-shadow:inset 0 -12px 0 #0000001f,0 10px 40px #0007;animation:pop .4s}
 @keyframes pop{0%{transform:scale(.85);opacity:0}100%{transform:scale(1);opacity:1}}
 .pwrap{position:relative}
+.bubble{position:absolute;left:72%;top:4px;z-index:3;width:max-content;max-width:210px;background:#fff;color:#1d2430;font:700 15px/1.4 "Noto Sans KR",sans-serif;padding:10px 14px;border-radius:16px;box-shadow:0 8px 24px #0006;word-break:keep-all;opacity:0;transform-origin:0 100%;pointer-events:none}
+.bubble::after{content:"";position:absolute;left:14px;bottom:-9px;border:10px solid transparent;border-top-color:#fff;border-bottom:0;border-left-width:4px}
+.bubble.on{animation:say .45s .25s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes say{0%{opacity:0;transform:scale(.4) translate(-10px,10px)}100%{opacity:1;transform:scale(1)}}
+@media(max-width:640px){.bubble{left:50%;top:-6px;max-width:170px;font-size:13px;transform-origin:50% 100%}.bubble.on{animation-name:say-m}.bubble::after{left:calc(50% - 7px)}}
+@keyframes say-m{0%{opacity:0;transform:translateX(-50%) scale(.4)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
 .portrait.late>*{animation-delay:.3s;animation-fill-mode:backwards}
 .fx{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;z-index:2}
 .ghost{grid-area:1/1;display:grid;place-items:center;width:100%;height:100%;animation:vanish .65s ease-out forwards}
@@ -248,7 +254,7 @@ tr.sel{background:#ffffff08}
     </div>
   </nav>
   <main class="stage">
-    <div class="pwrap"><div class="portrait" id="portrait"></div><div class="fx" id="fx" aria-hidden="true"></div></div>
+    <div class="pwrap"><div class="bubble" id="bubble" aria-live="polite"></div><div class="portrait" id="portrait"></div><div class="fx" id="fx" aria-hidden="true"></div></div>
     <div class="peek prev" id="peekPrev" aria-hidden="true"></div>
     <div class="peek next" id="peek" aria-hidden="true"></div>
     <p class="dexno" id="dexno"></p>
@@ -328,6 +334,8 @@ const CH=[
  {n:"포셰트 갑옷씨",c:"#c9ced6",t:"귀여운 걸 좋아하는",a:"귀여운 걸 좋아하는 포셰트 갑옷씨",s:"포셰트 갑옷씨는 귀여운 것을 좋아하고 포셰트를 직접 만들어 팔아요."},
  {n:"노동 갑옷씨",c:"#b9c4d2",t:"일거리 접수하는",a:"일거리 접수하는 노동 갑옷씨",s:"노동 갑옷씨는 일거리 접수를 맡고 근육 단련을 좋아하며 남을 잘 챙겨요."}
 ];
+// 캐릭터가 나올 때 말풍선 대사 (연습용으로 새로 쓴 말)
+const LINES={"치이카와": ["무, 무서워도 해 볼게…!", "같이 하면 할 수 있어!", "타자 연습, 힘낼게…"], "하치와레": ["괜찮아, 어떻게든 될 거야!", "오늘도 같이 해 보자!", "와, 정말 잘하는걸?"], "우사기": ["우와아아!", "야호오—!", "후다닥 쳐 보자!"], "모몽가": ["나 귀엽지? 빨리 쳐 줘!", "나만 봐 줘야 해!", "그 간식 내 거야!"], "쿠리만쥬": ["하아… 이 맛이야.", "천천히 즐기면서 쳐 봐.", "오늘도 수고했어."], "랏코": ["실력은 연습에서 나온다.", "집중해서 끝까지!", "끝나면 파르페 먹으러 갈까?"], "시사": ["열심히 하겠습니다!", "사부님처럼 성실하게!", "오늘도 배우는 중이에요!"], "카니": ["책방에 어서 와!", "장난은 거기까지야!", "또박또박 쳐 보자."], "세이렌": ["내 노래를 들어 볼래?", "라라라~ 꽃아 피어나라~", "노래처럼 리듬 있게!"], "인어": ["화음은 내가 맡을게!", "라~ 하모니 완성!", "작아도 목소리는 커!"], "미도리": ["새 노래가 떠올랐어!", "다 같이 맞춰 보자!", "작사, 작곡, 그리고 연습!"], "시마지로": ["숲속 식당에 어서 와.", "든든하게 먹고 힘내자.", "여기는 내가 지킬게!"], "한잎과 두잎": ["우린 언제나 함께야!", "잎이 하나? 둘? 맞혀 봐!", "둘이 하면 두 배로 빨라!"], "라멘 갑옷씨": ["기본이 제일 중요하다.", "한 그릇 끓이듯 정성껏.", "수고했다, 제자야."], "포셰트 갑옷씨": ["귀여운 거 너무 좋아!", "포셰트 하나 만들어 줄까?", "오늘 것도 정성껏 만들었어."], "노동 갑옷씨": ["오늘의 일거리 접수!", "손가락도 근육처럼 단련!", "무리하지 말고 쉬어 가며!"]};
 const MODES=["s0","s1","s2","ta0","ta1","ta2"];
 const MODE_LBL={s0:"이름",s1:"별명",s2:"문장",ta0:"60초 이름",ta1:"60초 별명",ta2:"60초 문장"};
 const NAMES=["이름","별명","문장"];
@@ -391,6 +399,8 @@ function cur(){if(idx+1>=list.length)list=list.concat(shuffle(CH));return list[i
 function show(){
   const c=cur(),nx=list[idx+1];
   $("portrait").innerHTML=pic(c);
+  const L=LINES[c.n]||[],bb=$("bubble");
+  bb.textContent=L.length?L[Math.floor(Math.random()*L.length)]:"";bb.classList.remove("on");if(L.length){void bb.offsetWidth;bb.classList.add("on")}
   const pv=idx>0?list[idx-1]:null,hasNext=ta||done+1<CH.length;
   $("peek").innerHTML=hasNext?`<div class="pv">${pic(nx)}</div><span>다음 · <b>${esc(nx.n)}</b> ▶</span>`:"";
   $("peekPrev").innerHTML=pv?`<div class="pv">${pic(pv)}</div><span>◀ <b>${esc(pv.n)}</b> · 이전</span>`:"";
