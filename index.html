@@ -407,7 +407,7 @@ function paint(){
   document.querySelectorAll(".k.on").forEach(k=>k.classList.remove("on"));
   let msg;
   if(p<vs.length)msg="틀린 글자가 있어요 · Backspace로 지워요";
-  else if(p>=ts.length){on("enter");msg="다음: Enter"}
+  else if(p>=ts.length){on("enter");on("space");msg="다음: Enter 또는 스페이스"}
   else{const j=ts[p],k=KEYS[j];if(k){if(k.length===1&&k!==k.toLowerCase()){on("shift");on(k.toLowerCase())}else on(k)}msg=`다음: ${j===" "?"스페이스":j}`}
   $("next").textContent=msg;
 }
@@ -446,6 +446,8 @@ function tick(){
 }
 inp.addEventListener("input",()=>{
   if(over||paused)return;if(!t0)t0=Date.now();
+  // 다 친 뒤 스페이스를 누르면 다음으로 넘어가요 (한글 입력 중이던 글자도 함께 처리)
+  if(inp.value===text(cur())+" "){inp.value=text(cur());lastLen=seq(inp.value).length;submit();return}
   const ts=seq(text(cur())),vs=seq(inp.value);
   if(vs.length>lastLen)for(let i=lastLen;i<vs.length;i++){if(vs[i]===ts[i])okK++;else{badK++;beep(180,.12)}}
   lastLen=vs.length;paint();tick();
@@ -461,7 +463,7 @@ function submit(){
     show();tick();
   }else if(inp.value.trim()){inp.classList.remove("shake");void inp.offsetWidth;inp.classList.add("shake");beep(180,.15)}
 }
-inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();setTimeout(submit,0)}else if(e.key==="Escape"){e.preventDefault();pause()}});
+inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();setTimeout(submit,0)}else if(e.key===" "&&!e.isComposing&&inp.value===text(cur())){e.preventDefault();setTimeout(submit,0)}else if(e.key==="Escape"){e.preventDefault();pause()}});
 document.addEventListener("click",e=>{if(document.body.classList.contains("ingame")&&!e.target.closest("button,.ov,input,a"))inp.focus()});
 function pause(){if(over)return;if(t0){acc+=Date.now()-t0;t0=0}paused=true;$("ovPause").classList.add("show");$("pGo").focus()}
 function resume(){paused=false;$("ovPause").classList.remove("show");if(acc||inp.value)t0=Date.now();inp.focus()}
