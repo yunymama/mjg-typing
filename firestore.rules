@@ -5,7 +5,7 @@ service cloud.firestore {
     // ▼ 선생님(관리자) 이메일 — index.html의 ADMIN_EMAILS와 똑같이 적어 주세요
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email in ['teacher@example.com'];
+        && request.auth.token.email in ['yunymama@gmail.com'];
     }
     function signedIn() { return request.auth != null; }
     function myGroup() {
