@@ -64,7 +64,23 @@ footer.page{margin-top:30px;font-size:12px;color:var(--dim);text-align:center}
 .portrait img{position:relative;max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 8px 24px #0008);animation:pop .4s}
 .orb{position:relative;width:180px;height:180px;border-radius:50%;display:grid;place-items:center;font:900 84px "Noto Sans KR";color:#1d2430;box-shadow:inset 0 -12px 0 #0000001f,0 10px 40px #0007;animation:pop .4s}
 @keyframes pop{0%{transform:scale(.85);opacity:0}100%{transform:scale(1);opacity:1}}
-.pwrap{position:relative}
+.pwrap{position:relative;animation:floaty 5.5s ease-in-out infinite}
+/* 우주에 둥둥: 가운데 캐릭터와 양옆 미리보기가 서로 다른 박자로 천천히 떠다녀요 */
+@keyframes floaty{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-14px) rotate(1.5deg)}}
+.peek.prev .pv{animation:floaty2 6.5s ease-in-out infinite}
+.peek.next .pv{animation:floaty2 6s ease-in-out -2.5s infinite}
+@keyframes floaty2{0%,100%{transform:translate(0,0) rotate(3deg)}50%{transform:translate(4px,-12px) rotate(-3deg)}}
+#vGame{position:relative;isolation:isolate}
+#vGame::before,#vGame::after{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none}
+#vGame::before{background:
+  radial-gradient(1.2px 1.2px at 20px 30px,#fff9 50%,transparent 51%),radial-gradient(1px 1px at 120px 80px,#fff7 50%,transparent 51%),
+  radial-gradient(1.5px 1.5px at 200px 160px,#ffffffb0 50%,transparent 51%),radial-gradient(1px 1px at 60px 190px,#fff6 50%,transparent 51%),
+  radial-gradient(1px 1px at 170px 20px,#fff8 50%,transparent 51%);background-size:240px 220px;animation:drift 160s linear infinite;opacity:.7}
+#vGame::after{background:
+  radial-gradient(2px 2px at 50px 60px,#fff 50%,transparent 51%),radial-gradient(1.6px 1.6px at 300px 210px,#fde9b0 50%,transparent 51%),
+  radial-gradient(1.8px 1.8px at 420px 90px,#cfe3ff 50%,transparent 51%);background-size:520px 360px;animation:drift 90s linear infinite reverse,twinkle 3.5s ease-in-out infinite}
+@keyframes drift{to{transform:translate(240px,-220px)}}
+@keyframes twinkle{0%,100%{opacity:.35}50%{opacity:.9}}
 .bubble{position:absolute;left:72%;top:4px;z-index:3;width:max-content;max-width:210px;background:#fff;color:#1d2430;font:700 15px/1.4 "Noto Sans KR",sans-serif;padding:10px 14px;border-radius:16px;box-shadow:0 8px 24px #0006;word-break:keep-all;opacity:0;transform-origin:0 100%;pointer-events:none}
 .bubble::after{content:"";position:absolute;left:14px;bottom:-9px;border:10px solid transparent;border-top-color:#fff;border-bottom:0;border-left-width:4px}
 .bubble.on{animation:say .45s .25s cubic-bezier(.3,1.6,.5,1) both}
@@ -455,14 +471,14 @@ function dust(){
   if(cnt>14000)step=3;if(cnt>30000)step=4;
   const P=[],pad=200,cx=W/2+pad,cy=H/2+pad,GOLD=[[255,215,120],[255,236,170],[250,200,90],[255,248,220]];
   for(let y=0;y<H;y+=step)for(let x=0;x<W;x+=step){const i=(y*W+x)*4;if(px[i+3]<40)continue;
-    const X=x+pad,Y=y+pad,ang=Math.atan2(Y-cy,X-cx)+(Math.random()-.5)*1.4,sp=24+Math.random()*75,
+    const X=x+pad,Y=y+pad,ang=Math.atan2(Y-cy,X-cx)+(Math.random()-.5)*1.4,sp=34+Math.random()*110,
       dist=Math.hypot(X-cx,Y-cy)/(Math.max(W,H)/2),gl=Math.random()<.1,G=GOLD[(Math.random()*4)|0];
     P.push({x:X,y:Y,r:gl?G[0]:px[i],g:gl?G[1]:px[i+1],b:gl?G[2]:px[i+2],
       d:Math.random()*.25+(1-Math.min(dist,1))*.12,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,w:Math.random()*6.28,gl,
       s:gl?.9+Math.random()*1.3:step*.75})}
   const cv=document.createElement("canvas");cv.className="dust";cv.width=W+pad*2;cv.height=H+pad*2;
   cv.style.cssText=`left:${-pad}px;top:${-pad}px;width:${W+pad*2}px;height:${H+pad*2}px`;
-  host.parentElement.appendChild(cv);const g=cv.getContext("2d");const t0=performance.now(),LIFE=1.0;
+  host.parentElement.appendChild(cv);const g=cv.getContext("2d");const t0=performance.now(),LIFE=.8;
   (function frame(now){
     const t=(now-t0)/1000;g.clearRect(0,0,cv.width,cv.height);let alive=false;
     for(const p of P){const lt=t-p.d;
