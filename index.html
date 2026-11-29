@@ -455,22 +455,23 @@ function dust(){
   if(cnt>14000)step=3;if(cnt>30000)step=4;
   const P=[],pad=200,cx=W/2+pad,cy=H/2+pad,GOLD=[[255,215,120],[255,236,170],[250,200,90],[255,248,220]];
   for(let y=0;y<H;y+=step)for(let x=0;x<W;x+=step){const i=(y*W+x)*4;if(px[i+3]<40)continue;
-    const X=x+pad,Y=y+pad,ang=Math.atan2(Y-cy,X-cx)+(Math.random()-.5)*1.1,sp=70+Math.random()*230,
-      dist=Math.hypot(X-cx,Y-cy)/(Math.max(W,H)/2),gl=Math.random()<.35,G=GOLD[(Math.random()*4)|0];
+    const X=x+pad,Y=y+pad,ang=Math.atan2(Y-cy,X-cx)+(Math.random()-.5)*1.4,sp=18+Math.random()*55,
+      dist=Math.hypot(X-cx,Y-cy)/(Math.max(W,H)/2),gl=Math.random()<.18,G=GOLD[(Math.random()*4)|0];
     P.push({x:X,y:Y,r:gl?G[0]:px[i],g:gl?G[1]:px[i+1],b:gl?G[2]:px[i+2],
       d:Math.random()*.25+(1-Math.min(dist,1))*.12,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,w:Math.random()*6.28,gl,
       s:gl?.9+Math.random()*1.3:step*.75})}
   const cv=document.createElement("canvas");cv.className="dust";cv.width=W+pad*2;cv.height=H+pad*2;
   cv.style.cssText=`left:${-pad}px;top:${-pad}px;width:${W+pad*2}px;height:${H+pad*2}px`;
-  host.parentElement.appendChild(cv);const g=cv.getContext("2d");const t0=performance.now(),LIFE=1.05;
+  host.parentElement.appendChild(cv);const g=cv.getContext("2d");const t0=performance.now(),LIFE=1.25;
   (function frame(now){
     const t=(now-t0)/1000;g.clearRect(0,0,cv.width,cv.height);let alive=false;
     for(const p of P){const lt=t-p.d;
       if(lt<0){g.fillStyle=`rgb(${p.r},${p.g},${p.b})`;g.fillRect(p.x,p.y,p.s,p.s);alive=true;continue}
       if(lt>LIFE)continue;alive=true;
       // 사방으로 퍼지며 점점 느려지고(감속) 살짝 떠오르다 사라져요
-      const k=lt/LIFE,e=1-Math.pow(1-k,3),x=p.x+p.vx*e*.9+Math.sin(lt*5+p.w)*4,y=p.y+p.vy*e*.9-18*k,a=Math.pow(1-k,1.6),sz=p.s*(1-k*.5);
-      if(p.gl){const tw=.55+.45*Math.sin(lt*26+p.w);g.fillStyle=`rgba(${p.r},${p.g},${p.b},${a*tw})`;g.beginPath();g.arc(x,y,sz,0,6.283);g.fill()}
+      // 은은하게: 조금만 부드럽게 퍼지고, 살짝 떠오르며, 천천히 옅어져요
+      const k=lt/LIFE,e=1-Math.pow(1-k,2.2),x=p.x+p.vx*e+Math.sin(lt*3+p.w)*2,y=p.y+p.vy*e-22*e,a=.85*Math.pow(1-k,1.3)*Math.min(1,lt*8+.5),sz=p.s*(1-k*.4);
+      if(p.gl){const tw=.7+.3*Math.sin(lt*12+p.w);g.fillStyle=`rgba(${p.r},${p.g},${p.b},${a*tw})`;g.beginPath();g.arc(x,y,sz,0,6.283);g.fill()}
       else{g.fillStyle=`rgba(${p.r},${p.g},${p.b},${a})`;g.fillRect(x,y,sz,sz)}}
     if(alive&&t<2.2)requestAnimationFrame(frame);else cv.remove();
   })(t0);
