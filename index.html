@@ -71,7 +71,8 @@ footer.page{margin-top:30px;font-size:12px;color:var(--dim);text-align:center}
 @keyframes say{0%{opacity:0;transform:scale(.4) translate(-10px,10px)}100%{opacity:1;transform:scale(1)}}
 @media(max-width:640px){.bubble{left:50%;top:-6px;max-width:170px;font-size:13px;transform-origin:50% 100%}.bubble.on{animation-name:say-m}.bubble::after{left:calc(50% - 7px)}}
 @keyframes say-m{0%{opacity:0;transform:translateX(-50%) scale(.4)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
-.portrait.late>*{animation-delay:.3s;animation-fill-mode:backwards}
+.portrait.late>*{animation-delay:.6s;animation-fill-mode:backwards}
+.dust{position:absolute;pointer-events:none;z-index:2}
 .fx{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;z-index:2}
 .ghost{grid-area:1/1;display:grid;place-items:center;width:100%;height:100%;animation:vanish .65s ease-out forwards}
 .ghost img{max-width:100%;max-height:100%;object-fit:contain}.ghost>*{animation:none!important}
@@ -431,14 +432,53 @@ function speak(c,force){
   if(VOICE[i]){try{curAudio=new Audio(VOICE[i]);curAudio.play().catch(()=>{})}catch(e){}}
   else if(force&&isAdmin)toast(`${c.n}는 아직 목소리 파일이 없어요`);
 }
+// 다 친 캐릭터를 반짝이 가루로 흩어지게 해요: 지금 그림을 픽셀 가루로 쪼개서 왼쪽부터 오른쪽 위로 날려 보내요
+function dust(){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const host=$("portrait"),el=host.firstElementChild;if(!el)return;
+  const r=host.getBoundingClientRect(),W=Math.round(r.width),H=Math.round(r.height);if(!W||!H)return;
+  const off=document.createElement("canvas");off.width=W;off.height=H;const o=off.getContext("2d");
+  try{
+    const er=el.getBoundingClientRect(),x0=er.left-r.left,y0=er.top-r.top;
+    if(el.tagName==="IMG"){
+      const iw=el.naturalWidth,ih=el.naturalHeight,sc=Math.min(er.width/iw,er.height/ih),dw=iw*sc,dh=ih*sc;
+      o.drawImage(el,x0+(er.width-dw)/2,y0+(er.height-dh)/2,dw,dh);
+    }else{
+      const cs=getComputedStyle(el),rad=er.width/2;
+      o.fillStyle=cs.backgroundColor;o.beginPath();o.arc(x0+rad,y0+rad,rad,0,Math.PI*2);o.fill();
+      o.fillStyle="#1d2430";o.font=`900 ${cs.fontSize} "Noto Sans KR",sans-serif`;o.textAlign="center";o.textBaseline="middle";o.fillText(el.textContent,x0+rad,y0+rad+2);
+    }
+  }catch(e){return}
+  let px;try{px=o.getImageData(0,0,W,H).data}catch(e){return}
+  let step=3,cnt=0;for(let i=3;i<px.length;i+=16)if(px[i]>40)cnt++;
+  if(cnt>1500)step=4;if(cnt>3000)step=5;
+  const P=[],pad=170;
+  for(let y=0;y<H;y+=step)for(let x=0;x<W;x+=step){const i=(y*W+x)*4;if(px[i+3]<40)continue;
+    P.push({x:x+pad,y:y+pad,r:px[i],g:px[i+1],b:px[i+2],d:(x/W)*.45+(1-y/H)*.1+Math.random()*.15,
+      vx:60+Math.random()*170,vy:-(30+Math.random()*130),w:Math.random()*6,gl:Math.random()<.14,s:step})}
+  const cv=document.createElement("canvas");cv.className="dust";cv.width=W+pad*2;cv.height=H+pad*2;
+  cv.style.cssText=`left:${-pad}px;top:${-pad}px;width:${W+pad*2}px;height:${H+pad*2}px`;
+  host.parentElement.appendChild(cv);const g=cv.getContext("2d");const t0=performance.now(),LIFE=.85;
+  (function frame(now){
+    const t=(now-t0)/1000;g.clearRect(0,0,cv.width,cv.height);let alive=false;
+    for(const p of P){const lt=t-p.d;
+      if(lt<0){g.fillStyle=`rgb(${p.r},${p.g},${p.b})`;g.fillRect(p.x,p.y,p.s,p.s);alive=true;continue}
+      if(lt>LIFE)continue;alive=true;
+      const k=lt/LIFE,x=p.x+p.vx*lt+Math.sin(lt*7+p.w)*8,y=p.y+p.vy*lt-40*lt*lt,a=1-k,sz=p.s*(1-k*.6);
+      if(p.gl){const tw=.5+.5*Math.sin(lt*30+p.w);g.fillStyle=`rgba(255,250,220,${a*tw})`;g.shadowColor="#fff6c0";g.shadowBlur=6;g.fillRect(x,y,sz+1,sz+1);g.shadowBlur=0}
+      else{g.fillStyle=`rgba(${p.r},${p.g},${p.b},${a})`;g.fillRect(x,y,sz,sz)}}
+    if(alive&&t<2)requestAnimationFrame(frame);else cv.remove();
+  })(t0);
+}
 function sparkle(){
   const fx=$("fx"),old=$("portrait").innerHTML,box=document.createElement("div");
   box.style.cssText="position:absolute;inset:0;display:grid;place-items:center";
   const C=["#ffffff","#fff3b0","#ffd166","#f4a7b9","#bde0fe"];
-  let h=`<div class="flash"></div><div class="ghost">${old}</div>`;
-  for(let i=0;i<22;i++){const a=Math.random()*Math.PI*2,r=90+Math.random()*90;
+  let h="";
+  for(let i=0;i<12;i++){const a=Math.random()*Math.PI*2,r=90+Math.random()*90;
     h+=`<span class="spark" style="--dx:${(Math.cos(a)*r).toFixed(0)}px;--dy:${(Math.sin(a)*r).toFixed(0)}px;--s:${6+Math.random()*12|0}px;--c:${C[i%C.length]};--d:${(Math.random()*.15).toFixed(2)}s"></span>`}
   box.innerHTML=h;fx.appendChild(box);setTimeout(()=>box.remove(),1000);
+  dust();
   $("portrait").classList.add("late");
   const t=$("target");t.classList.remove("clear");void t.offsetWidth;t.classList.add("clear");
 }
