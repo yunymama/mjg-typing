@@ -97,6 +97,15 @@ footer.page{margin-top:30px;font-size:12px;color:var(--dim);text-align:center}
 @keyframes flash{0%{transform:scale(.3);opacity:0}30%{opacity:1}100%{transform:scale(1.8);opacity:0}}
 .spark{position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);background:var(--c);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);filter:drop-shadow(0 0 6px var(--c));animation:spark .8s var(--d) ease-out both}
 @keyframes spark{0%{transform:translate(-50%,-50%) scale(0) rotate(0);opacity:1}50%{opacity:1}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1) rotate(200deg);opacity:0}}
+/* 오타 나면 우사기가 튀어나와 외쳐요 */
+.shout{position:absolute;left:calc(50% + 150px);top:calc(50% + 40px);display:flex;align-items:flex-start;gap:4px;pointer-events:none;opacity:0;z-index:4}
+.shout.on{animation:shout .9s ease-out both}
+.spic{width:64px;height:64px;display:grid;place-items:center}
+.spic img{max-width:100%;max-height:100%;object-fit:contain}
+.spic .orb{width:54px;height:54px;font-size:24px;animation:none}
+.sbub{background:#ffe066;color:#3a2a00;font:900 18px "Noto Sans KR",sans-serif;padding:6px 12px;border-radius:14px;transform:rotate(-6deg);box-shadow:0 6px 16px #0006;white-space:nowrap}
+@keyframes shout{0%{opacity:0;transform:translateY(20px) scale(.5)}15%{opacity:1;transform:translateY(-6px) scale(1.12)}25%{transform:translateY(0) scale(1)}35%{transform:rotate(-5deg)}45%{transform:rotate(5deg)}55%{transform:rotate(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+@media(max-width:640px){.shout{left:auto;right:8px;top:auto;bottom:calc(100% - 40px)}}
 .big.clear{animation:clear .45s ease-out}
 @keyframes clear{0%{text-shadow:0 0 0 #fff0}40%{text-shadow:0 0 22px #fff}100%{text-shadow:0 0 0 #fff0}}
 .peek{position:absolute;top:16%;width:170px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
@@ -277,6 +286,7 @@ tr.sel{background:#ffffff08}
     <p class="dexno" id="dexno"></p>
     <p class="navm" id="navM" aria-hidden="true"></p>
     <div class="big" id="target" aria-live="polite"></div>
+    <div class="shout" id="shout" aria-hidden="true"><div class="spic" id="spic"></div><div class="sbub" id="sbub"></div></div>
     <input id="inp" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="입력칸">
     <p class="cap" id="cap"></p>
     <p class="next" id="next"></p>
@@ -492,6 +502,14 @@ function dust(){
     if(alive&&t<2.2)requestAnimationFrame(frame);else cv.remove();
   })(t0);
 }
+// 오타 나면 우사기가 "이야!" "얏호!" 하고 외쳐요 (너무 자주 뜨지 않게 0.5초 간격)
+let lastShout=0;
+function shout(){
+  const now=Date.now();if(now-lastShout<500)return;lastShout=now;
+  const u=CH.find(c=>c.n==="우사기");if(!u)return;
+  $("spic").innerHTML=pic(u);$("sbub").textContent=Math.random()<.5?"이야!":"얏호!";
+  const el=$("shout");el.classList.remove("on");void el.offsetWidth;el.classList.add("on");
+}
 function sparkle(){
   const fx=$("fx"),old=$("portrait").innerHTML,box=document.createElement("div");
   box.style.cssText="position:absolute;inset:0;display:grid;place-items:center";
@@ -518,7 +536,7 @@ inp.addEventListener("input",()=>{
   // 다 친 뒤 스페이스를 누르면 다음으로 넘어가요 (한글 입력 중이던 글자도 함께 처리)
   if(inp.value===text(cur())+" "){inp.value=text(cur());lastLen=seq(inp.value).length;submit();return}
   const ts=seq(text(cur())),vs=seq(inp.value);
-  if(vs.length>lastLen)for(let i=lastLen;i<vs.length;i++){if(vs[i]===ts[i])okK++;else{badK++;beep(180,.12)}}
+  if(vs.length>lastLen)for(let i=lastLen;i<vs.length;i++){if(vs[i]===ts[i])okK++;else{badK++;beep(180,.12);shout()}}
   lastLen=vs.length;paint();tick();
 });
 function submit(){
