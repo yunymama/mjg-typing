@@ -106,6 +106,10 @@ footer.page{margin-top:30px;font-size:12px;color:var(--dim);text-align:center}
 .sbub{background:#ffe066;color:#3a2a00;font:900 18px "Noto Sans KR",sans-serif;padding:6px 12px;border-radius:14px;transform:rotate(-6deg);box-shadow:0 6px 16px #0006;white-space:nowrap}
 @keyframes shout{0%{opacity:0;transform:translateY(20px) scale(.5)}15%{opacity:1;transform:translateY(-6px) scale(1.12)}25%{transform:translateY(0) scale(1)}35%{transform:rotate(-5deg)}45%{transform:rotate(5deg)}55%{transform:rotate(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
 @media(max-width:640px){.shout{left:auto;right:8px;top:auto;bottom:calc(100% - 40px)}}
+.tlist{display:grid;gap:8px;width:100%}
+.trow{display:flex;flex-direction:row;align-items:center;gap:10px;width:100%;background:var(--key);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink);font-size:15px;text-align:left;cursor:pointer}
+.trow.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.trow .tn{flex:1}.trow .td{display:block;font-size:12px;color:var(--soft)}
 .big.clear{animation:clear .45s ease-out}
 @keyframes clear{0%{text-shadow:0 0 0 #fff0}40%{text-shadow:0 0 22px #fff}100%{text-shadow:0 0 0 #fff0}}
 .peek{position:absolute;top:16%;width:170px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
@@ -271,6 +275,7 @@ tr.sel{background:#ffffff08}
       <button class="btn" id="bRestart">새로 시작</button>
       <button class="btn" id="bSound" aria-pressed="true">소리</button>
       <button class="btn" id="bVoice" aria-pressed="true">목소리</button>
+      <button class="btn" id="bTypo">오타음</button>
     </div>
     <div class="hud" aria-live="off">
       <span><b id="sSpd">0</b> 타</span>
@@ -317,6 +322,14 @@ tr.sel{background:#ffffff08}
   <h2>먼작귀 도감 <span class="sub mono" id="dexCnt"></span></h2>
   <p class="sub" style="margin:0">이름이 들어간 문제를 맞히면 도감에 등록돼요.</p>
   <div class="grid" id="grid"></div>
+</div></div>
+<div class="ov" id="ovTypo"><div class="panel">
+  <button class="sm x" data-close="ovTypo">닫기 ✕</button>
+  <h2>오타음 설정</h2>
+  <p class="sub" style="margin:0">틀린 글자를 쳤을 때 나는 소리를 골라요. 이 컴퓨터에 저장돼요.</p>
+  <div class="tlist" id="tList" role="radiogroup" aria-label="오타음"></div>
+  <label class="trow" style="justify-content:space-between"><span>소리 크기</span><input type="range" id="tVol" min="0" max="100" step="5" style="flex:1;max-width:220px"><b id="tVolV" class="mono" style="width:3em;text-align:right"></b></label>
+  <label class="trow"><input type="checkbox" id="tBub" style="width:20px;height:20px"> 우사기 말풍선("이야!" "얏호!") 보이기</label>
 </div></div>
 <div class="ov" id="ovRank"><div class="panel">
   <button class="sm x" data-close="ovRank">닫기 ✕</button>
@@ -506,7 +519,7 @@ function dust(){
 let lastShout=0;
 // 외침 소리: 녹음된 목소리가 아니라, 브라우저에서 직접 만든 '삑삑' 만화풍 외침 소리예요
 function yell(w){
-  if(!sound)return;
+  if(typoCfg.vol<=0)return;
   try{
     ac=ac||new (window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;
     const notes=w==="이야!"
@@ -517,11 +530,59 @@ function yell(w){
       o.type="triangle";lfo.frequency.value=28;lg.gain.value=35;lfo.connect(lg).connect(o.frequency);
       o.frequency.setValueAtTime(f[0],t+st);
       f.slice(1).forEach((hz,i,arr)=>o.frequency.exponentialRampToValueAtTime(hz,t+st+du*(i+1)/arr.length));
-      g.gain.setValueAtTime(.0001,t+st);g.gain.exponentialRampToValueAtTime(.28,t+st+.015);
-      g.gain.setValueAtTime(.28,t+st+du*.7);g.gain.exponentialRampToValueAtTime(.0001,t+st+du);
+      const V=Math.max(.0002,.28*typoCfg.vol/100);g.gain.setValueAtTime(.0001,t+st);g.gain.exponentialRampToValueAtTime(V,t+st+.015);
+      g.gain.setValueAtTime(V,t+st+du*.7);g.gain.exponentialRampToValueAtTime(.0001,t+st+du);
       o.connect(g).connect(ac.destination);o.start(t+st);o.stop(t+st+du+.02);lfo.start(t+st);lfo.stop(t+st+du+.02);
     }
   }catch(e){}
+}
+// ===== 오타음 설정 =====
+const TYPO=[
+ {k:"yell",n:"우사기 외침",d:"이야! / 얏호! 삑삑 외침 (기본)"},
+ {k:"dung",n:"뚱",d:"낮고 짧은 소리"},
+ {k:"boing",n:"뾰롱",d:"스프링처럼 튀어 오르는 소리"},
+ {k:"pop",n:"뽁",d:"작은 거품 터지는 소리"},
+ {k:"click",n:"딸깍",d:"아주 짧고 조용한 소리"},
+ {k:"none",n:"소리 없음",d:"오타가 나도 조용히"}];
+let typoCfg=Object.assign({s:"yell",bub:true,vol:80},local.get("typo",{}));
+function tone(f1,f2,du,type="sine",gain=.15,delay=0){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime+delay,v=gain*typoCfg.vol/100;if(v<=0)return;
+    const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+du);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+du);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+du+.02)}catch(e){}
+}
+function playTypo(k,w,force){
+  if(!sound&&!force)return;
+  if(k==="yell")yell(w);
+  else if(k==="dung")tone(190,140,.14,"sine",.2);
+  else if(k==="boing"){tone(260,820,.12,"triangle",.18);tone(820,520,.1,"triangle",.12,.12)}
+  else if(k==="pop")tone(900,240,.07,"sine",.25);
+  else if(k==="click")tone(2200,1600,.025,"square",.06);
+}
+function onTypo(){
+  const now=Date.now(),ok=now-lastShout>=500,w=Math.random()<.5?"이야!":"얏호!";
+  if(ok){lastShout=now;if(typoCfg.bub)showShout(w)}
+  if(typoCfg.s!=="yell"||ok)playTypo(typoCfg.s,w);
+}
+function renderTypo(){
+  $("tList").innerHTML=TYPO.map(t=>`<div class="trow${typoCfg.s===t.k?" sel":""}" role="radio" aria-checked="${typoCfg.s===t.k}" tabindex="0" data-k="${t.k}">
+    <span class="tn"><b>${t.n}</b><span class="td">${t.d}</span></span>${t.k==="none"?"":`<button class="sm" data-play="${t.k}">▶ 듣기</button>`}</div>`).join("");
+  $("tVol").value=typoCfg.vol;$("tVolV").textContent=typoCfg.vol+"%";$("tBub").checked=typoCfg.bub;
+}
+function saveTypo(){local.set("typo",typoCfg);renderTypo()}
+$("tList").addEventListener("click",e=>{
+  const pb=e.target.closest("[data-play]");if(pb){playTypo(pb.dataset.play,Math.random()<.5?"이야!":"얏호!",true);return}
+  const r=e.target.closest(".trow");if(!r)return;typoCfg.s=r.dataset.k;saveTypo();playTypo(typoCfg.s,"이야!",true);
+});
+$("tList").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.classList.contains("trow")){e.preventDefault();e.target.click()}});
+$("tVol").addEventListener("input",()=>{typoCfg.vol=+$("tVol").value;$("tVolV").textContent=typoCfg.vol+"%"});
+$("tVol").addEventListener("change",()=>{saveTypo();playTypo(typoCfg.s,"얏호!",true)});
+$("tBub").addEventListener("change",()=>{typoCfg.bub=$("tBub").checked;saveTypo()});
+$("bTypo").addEventListener("click",()=>{if(!over&&!paused)pause();$("ovPause").classList.remove("show");renderTypo();$("ovTypo").classList.add("show")});
+function showShout(w){
+  const u=CH.find(c=>c.n==="우사기");if(!u)return;
+  $("spic").innerHTML=pic(u);$("sbub").textContent=w;
+  const el=$("shout");el.classList.remove("on");void el.offsetWidth;el.classList.add("on");
 }
 function shout(){
   const now=Date.now();if(now-lastShout<500)return false;lastShout=now;
@@ -557,7 +618,7 @@ inp.addEventListener("input",()=>{
   // 다 친 뒤 스페이스를 누르면 다음으로 넘어가요 (한글 입력 중이던 글자도 함께 처리)
   if(inp.value===text(cur())+" "){inp.value=text(cur());lastLen=seq(inp.value).length;submit();return}
   const ts=seq(text(cur())),vs=seq(inp.value);
-  if(vs.length>lastLen)for(let i=lastLen;i<vs.length;i++){if(vs[i]===ts[i])okK++;else{badK++;if(!shout())beep(180,.12)}}
+  if(vs.length>lastLen)for(let i=lastLen;i<vs.length;i++){if(vs[i]===ts[i])okK++;else{badK++;onTypo()}}
   lastLen=vs.length;paint();tick();
 });
 function submit(){
@@ -623,7 +684,7 @@ $("rankSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(
 $("bRank").addEventListener("click",()=>{if(!over&&!paused)pause();$("ovPause").classList.remove("show");openRank(modeKey())});
 $("bDex").addEventListener("click",()=>{if(!over&&!paused)pause();$("ovPause").classList.remove("show");renderDex();$("ovDex").classList.add("show")});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>{$(b.dataset.close).classList.remove("show");if(paused&&!over)resume();else if(!over)inp.focus()}));
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){const o=document.querySelector("#ovDex.show,#ovRank.show");if(o){o.classList.remove("show");if(paused&&!over)resume()}}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){const o=document.querySelector("#ovDex.show,#ovRank.show,#ovTypo.show");if(o){o.classList.remove("show");if(paused&&!over)resume()}}});
 
 $("rShare").addEventListener("click",async()=>{const t=`먼작귀 도감 타자연습 ${MODE_LBL[modeKey()]} — ${last.spd}타, 정확도 ${last.acc}%`;try{await navigator.clipboard.writeText(t);toast("기록을 복사했어요")}catch(x){toast(t)}});
 document.querySelectorAll(".tab[data-s]").forEach(b=>b.addEventListener("click",()=>{stage=+b.dataset.s;document.querySelectorAll(".tab[data-s]").forEach(x=>x.setAttribute("aria-pressed",x===b));start()}));
