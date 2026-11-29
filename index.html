@@ -504,11 +504,32 @@ function dust(){
 }
 // 오타 나면 우사기가 "이야!" "얏호!" 하고 외쳐요 (너무 자주 뜨지 않게 0.5초 간격)
 let lastShout=0;
+// 외침 소리: 녹음된 목소리가 아니라, 브라우저에서 직접 만든 '삑삑' 만화풍 외침 소리예요
+function yell(w){
+  if(!sound)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;
+    const notes=w==="이야!"
+      ?[[0,.11,880,1320],[.12,.2,1250,760]]          // 이(올라감) - 야(내려감)
+      :[[0,.07,760,1250],[.1,.22,1350,1650,1150]];    // 얏(짧게) - 호(높게 떴다 내려옴)
+    for(const [st,du,...f] of notes){
+      const o=ac.createOscillator(),g=ac.createGain(),lfo=ac.createOscillator(),lg=ac.createGain();
+      o.type="triangle";lfo.frequency.value=28;lg.gain.value=35;lfo.connect(lg).connect(o.frequency);
+      o.frequency.setValueAtTime(f[0],t+st);
+      f.slice(1).forEach((hz,i,arr)=>o.frequency.exponentialRampToValueAtTime(hz,t+st+du*(i+1)/arr.length));
+      g.gain.setValueAtTime(.0001,t+st);g.gain.exponentialRampToValueAtTime(.28,t+st+.015);
+      g.gain.setValueAtTime(.28,t+st+du*.7);g.gain.exponentialRampToValueAtTime(.0001,t+st+du);
+      o.connect(g).connect(ac.destination);o.start(t+st);o.stop(t+st+du+.02);lfo.start(t+st);lfo.stop(t+st+du+.02);
+    }
+  }catch(e){}
+}
 function shout(){
-  const now=Date.now();if(now-lastShout<500)return;lastShout=now;
-  const u=CH.find(c=>c.n==="우사기");if(!u)return;
-  $("spic").innerHTML=pic(u);$("sbub").textContent=Math.random()<.5?"이야!":"얏호!";
+  const now=Date.now();if(now-lastShout<500)return false;lastShout=now;
+  const u=CH.find(c=>c.n==="우사기");if(!u)return false;
+  const w=Math.random()<.5?"이야!":"얏호!";
+  $("spic").innerHTML=pic(u);$("sbub").textContent=w;yell(w);
   const el=$("shout");el.classList.remove("on");void el.offsetWidth;el.classList.add("on");
+  return true;
 }
 function sparkle(){
   const fx=$("fx"),old=$("portrait").innerHTML,box=document.createElement("div");
@@ -536,7 +557,7 @@ inp.addEventListener("input",()=>{
   // 다 친 뒤 스페이스를 누르면 다음으로 넘어가요 (한글 입력 중이던 글자도 함께 처리)
   if(inp.value===text(cur())+" "){inp.value=text(cur());lastLen=seq(inp.value).length;submit();return}
   const ts=seq(text(cur())),vs=seq(inp.value);
-  if(vs.length>lastLen)for(let i=lastLen;i<vs.length;i++){if(vs[i]===ts[i])okK++;else{badK++;beep(180,.12);shout()}}
+  if(vs.length>lastLen)for(let i=lastLen;i<vs.length;i++){if(vs[i]===ts[i])okK++;else{badK++;if(!shout())beep(180,.12)}}
   lastLen=vs.length;paint();tick();
 });
 function submit(){
