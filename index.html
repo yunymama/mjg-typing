@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache">
 <title>먼작귀 도감 타자연습</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -459,7 +460,10 @@ function submit(){
     show();tick();
   }else if(inp.value.trim()){inp.classList.remove("shake");void inp.offsetWidth;inp.classList.add("shake");beep(180,.15)}
 }
-inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();setTimeout(submit,0)}else if(e.key===" "&&!e.isComposing&&inp.value===text(cur())){e.preventDefault();setTimeout(submit,0)}else if(e.key==="Escape"){e.preventDefault();pause()}});
+inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();setTimeout(submit,0)}else if(e.key===" "||e.code==="Space"){
+    // 한글 입력 중(조합 중)에 누른 스페이스는 key가 "Process"로 오기도 해서 code로도 확인해요
+    if(!e.isComposing&&inp.value===text(cur())){e.preventDefault();setTimeout(submit,0)}
+    else setTimeout(()=>{const t=text(cur());if(inp.value===t||inp.value===t+" "){inp.value=t;submit()}},40)}else if(e.key==="Escape"){e.preventDefault();pause()}});
 document.addEventListener("click",e=>{if(document.body.classList.contains("ingame")&&!e.target.closest("button,.ov,input,a"))inp.focus()});
 function pause(){if(over)return;if(t0){acc+=Date.now()-t0;t0=0}paused=true;$("ovPause").classList.add("show");$("pGo").focus()}
 function resume(){paused=false;$("ovPause").classList.remove("show");if(acc||inp.value)t0=Date.now();inp.focus()}
