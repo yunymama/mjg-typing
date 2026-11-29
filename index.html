@@ -249,6 +249,16 @@ tr.sel{background:#ffffff08}
       <div class="scroll"><table><thead><tr><th>이름</th><th>아이디</th><th>도감</th><th>이름</th><th>별명</th><th>문장</th><th>60초 이름</th><th>60초 별명</th><th>60초 문장</th><th>가입일</th><th></th></tr></thead><tbody id="stList"></tbody></table></div>
     </div>
     <div class="box">
+      <h2>오타음 설정</h2>
+      <p class="notice">여기서 정한 오타음이 모든 학생 화면에 똑같이 적용돼요. 고른 뒤 꼭 <b>저장하기</b>를 눌러 주세요.</p>
+      <div class="tlist" id="aList" role="radiogroup" aria-label="오타음"></div>
+      <div class="trow" style="flex-wrap:wrap;margin-top:8px"><span class="tn"><b>소리 파일</b><span class="td" id="aSndInfo"></span></span>
+        <label class="up" style="flex-direction:row"><input type="file" accept="audio/*" id="aSnd" style="display:none">파일 올리기</label><button class="sm" id="aSndX">빼기</button></div>
+      <label class="trow" style="margin-top:8px"><span>소리 크기</span><input type="range" id="aVol" min="0" max="100" step="5" style="flex:1;max-width:260px"><b id="aVolV" class="mono" style="width:3em;text-align:right"></b></label>
+      <label class="trow" style="margin-top:8px"><input type="checkbox" id="aBub" style="width:20px;height:20px"> 우사기 말풍선("이야!" "얏호!") 보이기</label>
+      <p style="margin:12px 0 0;display:flex;gap:10px;align-items:center"><button class="pri" id="aSave">저장하기</button><span class="sub" id="aMsg"></span></p>
+    </div>
+    <div class="box">
       <h2>캐릭터 이미지</h2>
       <p class="notice">캐릭터마다 이미지와 목소리 파일을 올려 주세요. 목소리는 650KB 이하의 짧은 소리 파일이고, 이름을 맞혔을 때 나와요. 목소리 파일이 없는 캐릭터는 아무 소리도 나지 않아요. 흰 배경 그림도 자동으로 바깥 배경을 지워 줘요. 결과가 이상하면 체크를 끄고 다시 올리세요. 자동으로 줄여서 저장하고, 게임 가운데와 도감에 보여 줘요. 이미지가 없으면 이름 첫 글자가 대신 보여요.</p>
       <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;margin:0 0 12px"><input type="checkbox" id="cutBg" checked style="width:20px;height:20px"> 올릴 때 바깥쪽 흰 배경 자동으로 지우기</label>
@@ -430,8 +440,9 @@ function renderDex(){
   $("dexCnt").textContent=`${got.size} / ${CH.length}`;
 }
 function closeOv(){document.querySelectorAll(".ov").forEach(o=>o.classList.remove("show"))}
+let lastVoiceKey="";
 function start(){
-  clearInterval(timer);$("portrait").classList.remove("late");$("fx").innerHTML="";closeOv();list=shuffle(CH);idx=0;done=0;okK=badK=doneK=0;t0=0;acc=0;paused=false;over=false;lastLen=0;
+  clearInterval(timer);lastVoiceKey="";$("portrait").classList.remove("late");$("fx").innerHTML="";closeOv();list=shuffle(CH);idx=0;done=0;okK=badK=doneK=0;t0=0;acc=0;paused=false;over=false;lastLen=0;
   $("timeBox").hidden=!ta;$("sTot").textContent=ta?" 개":`/${CH.length}`;
   inp.value="";inp.disabled=false;timer=setInterval(tick,200);show();tick();setTimeout(()=>inp.focus(),0);
 }
@@ -439,6 +450,7 @@ function cur(){if(idx+1>=list.length)list=list.concat(shuffle(CH));return list[i
 function show(){
   const c=cur(),nx=list[idx+1];
   $("portrait").innerHTML=pic(c);
+  const vk=idx+"|"+c.n;if(vk!==lastVoiceKey){lastVoiceKey=vk;speak(c)}
   const L=LINES[c.n]||[],bb=$("bubble");
   bb.textContent=L.length?L[Math.floor(Math.random()*L.length)]:"";bb.classList.remove("on");if(L.length){void bb.offsetWidth;bb.classList.add("on")}
   const pv=idx>0?list[idx-1]:null,hasNext=ta||done+1<CH.length;
@@ -519,7 +531,7 @@ function dust(){
 let lastShout=0;
 // 외침 소리: 녹음된 목소리가 아니라, 브라우저에서 직접 만든 '삑삑' 만화풍 외침 소리예요
 function yell(w){
-  if(typoCfg.vol<=0)return;
+  if(VOLX<=0)return;
   try{
     ac=ac||new (window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime;
     const notes=w==="이야!"
@@ -530,7 +542,7 @@ function yell(w){
       o.type="triangle";lfo.frequency.value=28;lg.gain.value=35;lfo.connect(lg).connect(o.frequency);
       o.frequency.setValueAtTime(f[0],t+st);
       f.slice(1).forEach((hz,i,arr)=>o.frequency.exponentialRampToValueAtTime(hz,t+st+du*(i+1)/arr.length));
-      const V=Math.max(.0002,.28*typoCfg.vol/100);g.gain.setValueAtTime(.0001,t+st);g.gain.exponentialRampToValueAtTime(V,t+st+.015);
+      const V=Math.max(.0002,.28*VOLX/100);g.gain.setValueAtTime(.0001,t+st);g.gain.exponentialRampToValueAtTime(V,t+st+.015);
       g.gain.setValueAtTime(V,t+st+du*.7);g.gain.exponentialRampToValueAtTime(.0001,t+st+du);
       o.connect(g).connect(ac.destination);o.start(t+st);o.stop(t+st+du+.02);lfo.start(t+st);lfo.stop(t+st+du+.02);
     }
@@ -543,16 +555,21 @@ const TYPO=[
  {k:"boing",n:"뾰롱",d:"스프링처럼 튀어 오르는 소리"},
  {k:"pop",n:"뽁",d:"작은 거품 터지는 소리"},
  {k:"click",n:"딸깍",d:"아주 짧고 조용한 소리"},
+ {k:"custom",n:"올린 소리 파일",d:"관리자 페이지에서 올린 소리"},
  {k:"none",n:"소리 없음",d:"오타가 나도 조용히"}];
-let typoCfg=Object.assign({s:"yell",bub:true,vol:80},local.get("typo",{}));
+const TYPO_DEF={s:"yell",bub:true,vol:80,snd:""};
+// 학생 화면은 선생님이 관리자 페이지에서 정한 설정을 따르고, 체험 모드에서만 이 컴퓨터 설정을 써요
+let typoCfg=Object.assign({},TYPO_DEF,local.get("typo",{})),VOLX=typoCfg.vol;
 function tone(f1,f2,du,type="sine",gain=.15,delay=0){
-  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime+delay,v=gain*typoCfg.vol/100;if(v<=0)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime+delay,v=gain*VOLX/100;if(v<=0)return;
     const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+du);
     g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+du);
     o.connect(g).connect(ac.destination);o.start(t);o.stop(t+du+.02)}catch(e){}
 }
-function playTypo(k,w,force){
-  if(!sound&&!force)return;
+let typoAudio=null;
+function playTypo(k,w,force,cfg=typoCfg){
+  if(!sound&&!force)return;VOLX=cfg.vol;
+  if(k==="custom"){if(!cfg.snd)return;try{if(typoAudio)typoAudio.pause();typoAudio=new Audio(cfg.snd);typoAudio.volume=Math.min(1,cfg.vol/100);typoAudio.play().catch(()=>{})}catch(e){}return}
   if(k==="yell")yell(w);
   else if(k==="dung")tone(190,140,.14,"sine",.2);
   else if(k==="boing"){tone(260,820,.12,"triangle",.18);tone(820,520,.1,"triangle",.12,.12)}
@@ -565,7 +582,7 @@ function onTypo(){
   if(typoCfg.s!=="yell"||ok)playTypo(typoCfg.s,w);
 }
 function renderTypo(){
-  $("tList").innerHTML=TYPO.map(t=>`<div class="trow${typoCfg.s===t.k?" sel":""}" role="radio" aria-checked="${typoCfg.s===t.k}" tabindex="0" data-k="${t.k}">
+  $("tList").innerHTML=TYPO.filter(t=>t.k!=="custom").map(t=>`<div class="trow${typoCfg.s===t.k?" sel":""}" role="radio" aria-checked="${typoCfg.s===t.k}" tabindex="0" data-k="${t.k}">
     <span class="tn"><b>${t.n}</b><span class="td">${t.d}</span></span>${t.k==="none"?"":`<button class="sm" data-play="${t.k}">▶ 듣기</button>`}</div>`).join("");
   $("tVol").value=typoCfg.vol;$("tVolV").textContent=typoCfg.vol+"%";$("tBub").checked=typoCfg.bub;
 }
@@ -579,6 +596,41 @@ $("tVol").addEventListener("input",()=>{typoCfg.vol=+$("tVol").value;$("tVolV").
 $("tVol").addEventListener("change",()=>{saveTypo();playTypo(typoCfg.s,"얏호!",true)});
 $("tBub").addEventListener("change",()=>{typoCfg.bub=$("tBub").checked;saveTypo()});
 $("bTypo").addEventListener("click",()=>{if(!over&&!paused)pause();$("ovPause").classList.remove("show");renderTypo();$("ovTypo").classList.add("show")});
+// ===== 관리자: 오타음 설정 =====
+let aCfg=null;
+function renderAdminTypo(){
+  if(!aCfg)aCfg=Object.assign({},typoCfg);
+  $("aList").innerHTML=TYPO.map(t=>`<div class="trow${aCfg.s===t.k?" sel":""}" role="radio" aria-checked="${aCfg.s===t.k}" tabindex="0" data-k="${t.k}">
+    <span class="tn"><b>${t.n}</b><span class="td">${t.k==="custom"&&!aCfg.snd?"아래에서 소리 파일을 먼저 올려 주세요":t.d}</span></span>${t.k==="none"?"":`<button class="sm" data-play="${t.k}">▶ 듣기</button>`}</div>`).join("");
+  $("aVol").value=aCfg.vol;$("aVolV").textContent=aCfg.vol+"%";$("aBub").checked=aCfg.bub;
+  $("aSndInfo").textContent=aCfg.snd?"올린 파일이 있어요 (위 목록의 '올린 소리 파일'을 고르면 사용돼요)":"650KB 이하의 짧은 소리 파일 (mp3, m4a, wav)";
+  $("aSndX").hidden=!aCfg.snd;
+}
+function aDirty(){$("aMsg").textContent="저장하지 않은 변경이 있어요"}
+$("aList").addEventListener("click",e=>{
+  const pb=e.target.closest("[data-play]");if(pb){playTypo(pb.dataset.play,Math.random()<.5?"이야!":"얏호!",true,aCfg);return}
+  const r=e.target.closest(".trow");if(!r)return;aCfg.s=r.dataset.k;renderAdminTypo();aDirty();playTypo(aCfg.s,"이야!",true,aCfg);
+});
+$("aList").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.classList.contains("trow")){e.preventDefault();e.target.click()}});
+$("aVol").addEventListener("input",()=>{aCfg.vol=+$("aVol").value;$("aVolV").textContent=aCfg.vol+"%";aDirty()});
+$("aVol").addEventListener("change",()=>playTypo(aCfg.s,"얏호!",true,aCfg));
+$("aBub").addEventListener("change",()=>{aCfg.bub=$("aBub").checked;aDirty()});
+$("aSnd").addEventListener("change",async e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+  if(f.size>650000)return toast("파일이 너무 커요. 650KB 이하의 짧은 소리로 잘라서 올려 주세요.");
+  try{const u=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});
+    if(!/^data:audio\//.test(u))return toast("소리 파일(mp3, m4a, wav 등)만 올릴 수 있어요.");
+    aCfg.snd=u;aCfg.s="custom";renderAdminTypo();aDirty();playTypo("custom","",true,aCfg)}
+  catch(x){toast("소리 파일을 읽지 못했어요")}
+});
+$("aSndX").addEventListener("click",()=>{aCfg.snd="";if(aCfg.s==="custom")aCfg.s="yell";renderAdminTypo();aDirty()});
+$("aSave").addEventListener("click",async()=>{
+  if(aCfg.s==="custom"&&!aCfg.snd)return toast("소리 파일을 먼저 올려 주세요");
+  $("aSave").disabled=true;
+  try{await fb.setDoc(fb.doc(fb.db,"settings","typo"),{s:aCfg.s,vol:aCfg.vol,bub:aCfg.bub,snd:aCfg.snd||"",at:fb.serverTimestamp()});
+    $("aMsg").textContent="저장했어요. 학생 화면에 바로 적용돼요.";toast("오타음 설정을 저장했어요")}
+  catch(x){$("aMsg").textContent=errText(x)}finally{$("aSave").disabled=false}
+});
 function showShout(w){
   const u=CH.find(c=>c.n==="우사기");if(!u)return;
   $("spic").innerHTML=pic(u);$("sbub").textContent=w;
@@ -627,7 +679,7 @@ function submit(){
   if(inp.value===t){
     lock=Date.now();doneK+=seq(t).length;const c=cur();
     if(!got.has(c.n)){got.add(c.n);renderDex();saveDex(c.n);toast(`${c.n} 도감 등록!`)}
-    speak(c);sparkle();done++;idx++;inp.value="";lastLen=0;beep(880,.1);setTimeout(()=>beep(1320,.18),70);
+    sparkle();done++;idx++;inp.value="";lastLen=0;beep(880,.1);setTimeout(()=>beep(1320,.18),70);
     if(!ta&&done>=CH.length){finish();return}
     show();tick();
   }else if(inp.value.trim()){inp.classList.remove("shake");void inp.offsetWidth;inp.classList.add("shake");beep(180,.15)}
@@ -765,7 +817,7 @@ async function loadUser(u){
   user=u;isAdmin=false;profile=null;
   if(!u){renderMe();view("vAuth");return}
   if(ADMIN_EMAILS.map(x=>x.toLowerCase()).includes((u.email||"").toLowerCase())){
-    isAdmin=true;got=new Set();renderMe();view("vAdmin");loadGroups();renderChars();return;
+    isAdmin=true;got=new Set();renderMe();view("vAdmin");loadGroups();renderChars();aCfg=null;renderAdminTypo();return;
   }
   if(signingUp)return;
   try{
@@ -884,6 +936,11 @@ function watchChars(){
     IMG={};snap.forEach(d=>{const m=/^c(\d+)$/.exec(d.id),u=d.data().img;if(m&&typeof u==="string"&&u.startsWith("data:image/"))IMG[+m[1]]=u});
     renderDex();if(isAdmin)renderChars();if(!over)show();
   },e=>console.warn("캐릭터 이미지를 불러오지 못했어요",e));
+  fb.onSnapshot(fb.doc(fb.db,"settings","typo"),d=>{
+    const v=d.exists()?d.data():{};
+    typoCfg={s:TYPO.some(t=>t.k===v.s)?v.s:TYPO_DEF.s,vol:Number.isFinite(v.vol)?v.vol:TYPO_DEF.vol,bub:v.bub!==false,snd:typeof v.snd==="string"&&v.snd.startsWith("data:audio/")?v.snd:""};
+    if(isAdmin&&!$("aMsg").textContent){aCfg=null;renderAdminTypo()}
+  },e=>console.warn("오타음 설정을 불러오지 못했어요",e));
   fb.onSnapshot(fb.collection(fb.db,"voices"),snap=>{
     VOICE={};snap.forEach(d=>{const m=/^v(\d+)$/.exec(d.id),u=d.data().snd;if(m&&typeof u==="string"&&u.startsWith("data:audio/"))VOICE[+m[1]]=u});
     if(isAdmin)renderChars();
@@ -898,7 +955,7 @@ else{
     const [A,Au,F]=await Promise.all([import(FB+"firebase-app.js"),import(FB+"firebase-auth.js"),import(FB+"firebase-firestore.js")]);
     const app=A.initializeApp(firebaseConfig);
     fb={...Au,...F,auth:Au.getAuth(app),db:F.getFirestore(app)};
-    view("vAuth");watchChars();
+    view("vAuth");watchChars();$("bTypo").hidden=true;
     fb.onAuthStateChanged(fb.auth,u=>loadUser(u));
   }catch(e){console.error(e);view("vSetup");$("vSetup").querySelector("h2").textContent="Firebase에 연결하지 못했어요"}
 }
